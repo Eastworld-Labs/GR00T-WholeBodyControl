@@ -127,6 +127,16 @@ ROS2_FOUND=false
 ROS2_DISTROS=("jazzy" "iron" "humble" "galactic" "foxy" "eloquent" "dashing" "crystal")
 ROS2_INSTALL_PATHS=("/opt/ros" "/usr/local/ros" "$HOME/ros2_ws/install")
 
+# HAS_ROS2=0 set by the caller keeps ROS2 off even when it is installed: no ROS2 setup.bash is sourced. Sourcing it
+# puts ROS's own CycloneDDS (ddscxx) on the include and library paths, which breaks the build against the Unitree
+# SDK's bundled CycloneDDS on robots that have ROS2 installed for something else. Unset = auto-detect, as before.
+ROS2_DISABLED_BY_CALLER=false
+if [ "${HAS_ROS2:-}" = "0" ]; then
+    ROS2_DISABLED_BY_CALLER=true
+    ROS2_INSTALL_PATHS=()
+    echo "ℹ️  ROS2 disabled by HAS_ROS2=0 (no ROS2 environment sourced)"
+fi
+
 for install_path in "${ROS2_INSTALL_PATHS[@]}"; do
     if [ "$ROS2_FOUND" = true ]; then
         break
@@ -148,7 +158,9 @@ for install_path in "${ROS2_INSTALL_PATHS[@]}"; do
     done
 done
 
-if [ "$ROS2_FOUND" = false ]; then
+if [ "$ROS2_FOUND" = false ] && [ "$ROS2_DISABLED_BY_CALLER" = true ]; then
+    export HAS_ROS2=0
+elif [ "$ROS2_FOUND" = false ]; then
     echo "⚠️  ROS2 not found in common locations:"
     printf "   %s/<distro>\n" "${ROS2_INSTALL_PATHS[@]}"
     echo "   Install ROS2 system-wide for ROS2InputHandler support"
